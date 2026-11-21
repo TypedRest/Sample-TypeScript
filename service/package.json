@@ -11,13 +11,13 @@
   },
   "dependencies": {
     "@address-book/dto": "*",
-    "@scalar/express-api-reference": "0.10.37",
+    "@scalar/express-api-reference": "0.10.51",
     "express": "5.3.0"
   },
   "devDependencies": {
     "@address-book/client": "*",
     "@types/express": "5.0.6",
-    "@types/node": "26.6.6",
-    "vitest": "5.1.0"
+    "@types/node": "26.6.12",
+    "vitest": "5.1.2"
   }
 }
