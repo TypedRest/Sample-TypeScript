@@ -224,6 +224,18 @@ describe("contacts API", () => {
             expect(service.setNote).toHaveBeenCalledWith("1", { content: "new" });
         });
 
+        test("client saves note repeatedly through same endpoint", async ({ service, client }) => {
+            service.readNote.mockReturnValue({ content: "old" });
+            service.setNote.mockImplementation((_id, note) => { service.readNote.mockReturnValue(note); });
+            const endpoint = client.contacts.get("1").note;
+
+            await endpoint.read();
+            await endpoint.set({ content: "new" });
+            await endpoint.set({ content: "newer" });
+
+            expect(service.setNote).toHaveBeenLastCalledWith("1", { content: "newer" });
+        });
+
         test("client reports lost update of note as ConcurrencyError", async ({ service, client }) => {
             service.readNote.mockReturnValue({ content: "old" });
             const endpoint = client.contacts.get("1").note;

@@ -11,6 +11,7 @@ import { problemDetails } from "./errors.ts";
  */
 export function createApp(service: ContactsService, webRoot?: string): Express {
     const app = express()
+        .set("etag", "strong")
         .use(express.json({ type: ["application/json", "application/*+json"] }))
         .use("/contacts", contactsRouter(service))
         .get("/openapi.yaml", (_req, res) => {

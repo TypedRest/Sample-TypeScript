@@ -65,10 +65,10 @@ describe("AddressBookClient", () => {
         fetchMock.mockOnceIf(
             req => req.method === "GET" && req.url === "http://localhost/contacts/1/note",
             JSON.stringify({ content: "old" }),
-            { headers: { "Content-Type": "application/json", "ETag": "W/\"1\"" } }
+            { headers: { "Content-Type": "application/json", "ETag": "\"1\"" } }
         );
         fetchMock.mockOnceIf(
-            req => req.method === "PUT" && req.url === "http://localhost/contacts/1/note" && req.headers.get("If-Match") === "W/\"1\"",
+            req => req.method === "PUT" && req.url === "http://localhost/contacts/1/note" && req.headers.get("If-Match") === "\"1\"",
             { status: 412 }
         );
         const endpoint = client.contacts.get("1").note;

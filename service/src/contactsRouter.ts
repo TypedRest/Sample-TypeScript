@@ -23,12 +23,12 @@ export function contactsRouter(service: ContactsService): Router {
             if (contact.id !== req.params.id) throw new BadRequestError(`ID in URI (${req.params.id}) must match the ID in the body (${contact.id}).`);
             checkIfMatch(req, () => service.read(req.params.id));
             service.update(contact);
-            res.sendStatus(204);
+            res.status(204).end();
         })
         .delete("/:id", (req, res) => {
             checkIfMatch(req, () => service.read(req.params.id));
             service.delete(req.params.id);
-            res.sendStatus(204);
+            res.status(204).end();
         })
         .get("/:id/note", (req, res) => {
             res.json(service.readNote(req.params.id));
@@ -37,11 +37,11 @@ export function contactsRouter(service: ContactsService): Router {
             const note = parseNote(req.body);
             checkIfMatch(req, () => service.readNote(req.params.id));
             service.setNote(req.params.id, note);
-            res.sendStatus(204);
+            res.status(204).end();
         })
         .post("/:id/poke", (req, res) => {
             service.poke(req.params.id);
-            res.sendStatus(204);
+            res.status(204).end();
         });
 }
 
@@ -64,10 +64,8 @@ function checkIfMatch(req: Request, readCurrent: () => unknown): void {
     const etagFn = app.get("etag fn") as ((body: string, encoding: BufferEncoding) => string) | undefined;
     const currentETag = etagFn?.(JSON.stringify(current, app.get("json replacer"), app.get("json spaces")), "utf8");
 
-    // Weak comparison, since Express generates weak ETags by default
-    const opaque = (tag: string) => tag.replace(/^W\//, "");
-    const requested = ifMatch.match(/(?:W\/)?"[^"]*"/g) ?? [];
-    if (!currentETag || !requested.some(tag => opaque(tag) === opaque(currentETag))) {
+    const requested: string[] = ifMatch.match(/(?:W\/)?"[^"]*"/g) ?? [];
+    if (!currentETag || !requested.includes(currentETag)) {
         throw new PreconditionFailedError("The resource was modified since it was last read. Reload it and try again.");
     }
 }
