@@ -1,4 +1,4 @@
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { AddressBookClient } from "@address-book/client";
 import { App } from "./App.tsx";
 

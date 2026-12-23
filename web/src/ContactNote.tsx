@@ -1,4 +1,4 @@
-import { createSignal, onMount } from "solid-js";
+import { createSignal, Errored, Loading } from "solid-js";
 import type { ContactElementEndpoint } from "@address-book/client";
 import { useAbortSignal } from "./useAbortSignal.ts";
 import { useStatus } from "./Status.tsx";
@@ -13,18 +13,26 @@ export function ContactNote(props: { endpoint: ContactElementEndpoint["note"]; n
     const signal = useAbortSignal();
     const { run } = useStatus();
 
-    const [content, setContent] = createSignal("");
-    onMount(() => run(async () => setContent((await endpoint.read(signal)).content)));
+    const [content, setContent] = createSignal(async () => (await endpoint.read(signal)).content);
 
     function save(value: string) {
+        setContent(value);
         run(() => endpoint.set({ content: value }), `Saved note for ${props.name}.`);
     }
 
     return (
-        <input
-            placeholder="Add a note"
-            aria-label={`Note for ${props.name}`}
-            value={content()}
-            onChange={event => save(event.currentTarget.value)} />
+        <Errored fallback={(error, reset) => (
+            <span class="error" role="alert">
+                Could not load note: {String(error())} <button type="button" onClick={reset}>Retry</button>
+            </span>
+        )}>
+            <Loading fallback={<input placeholder="Loading note…" aria-label={`Note for ${props.name}`} disabled />}>
+                <input
+                    placeholder="Add a note"
+                    aria-label={`Note for ${props.name}`}
+                    value={content()}
+                    onChange={event => save(event.currentTarget.value)} />
+            </Loading>
+        </Errored>
     );
 }

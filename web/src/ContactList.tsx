@@ -1,5 +1,4 @@
-import { For, onMount } from "solid-js";
-import { createStore, reconcile } from "solid-js/store";
+import { createProjection, Errored, For, Loading, refresh, untrack } from "solid-js";
 import type { AddressBookClient, Contact } from "@address-book/client";
 import { ContactItem } from "./ContactItem.tsx";
 import { useAbortSignal } from "./useAbortSignal.ts";
@@ -14,11 +13,10 @@ export function ContactList(props: { endpoint: AddressBookClient["contacts"] }) 
     const { run } = useStatus();
 
     // Reconciling by ID keeps the components (and their endpoints) of contacts that are still there
-    const [contacts, setContacts] = createStore<Contact[]>([]);
-    async function refresh() {
-        setContacts(reconcile(await endpoint.readAll(signal), { key: "id" }));
+    const contacts = createProjection(() => endpoint.readAll(signal), [] as Contact[], { key: "id" });
+    async function reload() {
+        await refresh(contacts);
     }
-    onMount(() => run(refresh));
 
     function add(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
         event.preventDefault();
@@ -28,7 +26,7 @@ export function ContactList(props: { endpoint: AddressBookClient["contacts"] }) 
         run(async () => {
             await endpoint.create(contact);
             form.reset();
-            await refresh();
+            await reload();
         }, `Added ${contact.firstName} ${contact.lastName}.`);
     }
 
@@ -40,12 +38,21 @@ export function ContactList(props: { endpoint: AddressBookClient["contacts"] }) 
                 <button type="submit">Add contact</button>
             </form>
 
-            <ul id="contacts">
-                <For each={contacts}>{contact => {
-                    const element = endpoint.get(contact);
-                    return <ContactItem endpoint={element} contact={contact} onDeleted={refresh} />;
-                }}</For>
-            </ul>
+            <Errored fallback={(error, reset) => (
+                <p class="error" role="alert">
+                    Could not load contacts: {String(error())} <button type="button" onClick={reset}>Retry</button>
+                </p>
+            )}>
+                <Loading fallback={<p>Loading contacts…</p>}>
+                    <ul id="contacts">
+                        <For each={contacts}>{contact => {
+                            // The ID never changes, so the endpoint is derived once rather than tracked
+                            const element = untrack(() => endpoint.get(contact));
+                            return <ContactItem endpoint={element} contact={contact} onDeleted={reload} />;
+                        }}</For>
+                    </ul>
+                </Loading>
+            </Errored>
         </>
     );
 }

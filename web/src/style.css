@@ -104,6 +104,10 @@ li {
     color: var(--muted);
 }
 
+.error {
+    color: var(--danger);
+}
+
 #status.error {
     color: var(--danger);
 }
