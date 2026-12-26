@@ -1,33 +1,29 @@
-import { createProjection, Errored, For, Loading, refresh, untrack } from "solid-js";
-import type { AddressBookClient, Contact } from "@address-book/client";
+import type { SubmitEvent } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { createMutation, readAllQuery } from "@typedrest/tanstack-query";
+import type { Contact } from "@address-book/client";
+import { useClient } from "./client.ts";
 import { ContactItem } from "./ContactItem.tsx";
-import { useAbortSignal } from "./useAbortSignal.ts";
-import { useStatus } from "./Status.tsx";
 
 /**
  * Lists all contacts and lets the user add new ones.
  */
-export function ContactList(props: { endpoint: AddressBookClient["contacts"] }) {
-    const endpoint = props.endpoint;
-    const signal = useAbortSignal();
-    const { run } = useStatus();
+export function ContactList() {
+    const endpoint = useClient().contacts;
+    const contacts = useQuery(readAllQuery(endpoint));
+    const create = useMutation({
+        ...createMutation(endpoint),
+        meta: { successMessage: (contact: Contact) => `Added ${contact.firstName} ${contact.lastName}.` }
+    });
 
-    // Reconciling by ID keeps the components (and their endpoints) of contacts that are still there
-    const contacts = createProjection(() => endpoint.readAll(signal), [] as Contact[], { key: "id" });
-    async function reload() {
-        await refresh(contacts);
-    }
-
-    function add(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+    function add(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         const form = event.currentTarget;
         const data = new FormData(form);
-        const contact: Contact = { firstName: String(data.get("firstName")), lastName: String(data.get("lastName")) };
-        run(async () => {
-            await endpoint.create(contact);
-            form.reset();
-            await reload();
-        }, `Added ${contact.firstName} ${contact.lastName}.`);
+        create.mutate(
+            { firstName: String(data.get("firstName")), lastName: String(data.get("lastName")) },
+            { onSuccess: () => form.reset() }
+        );
     }
 
     return (
@@ -38,21 +34,19 @@ export function ContactList(props: { endpoint: AddressBookClient["contacts"] }) 
                 <button type="submit">Add contact</button>
             </form>
 
-            <Errored fallback={(error, reset) => (
-                <p class="error" role="alert">
-                    Could not load contacts: {String(error())} <button type="button" onClick={reset}>Retry</button>
+            {contacts.isPending && <p>Loading contacts…</p>}
+            {contacts.isLoadingError && (
+                <p className="error" role="alert">
+                    Could not load contacts: {contacts.error.message} <button type="button" onClick={() => contacts.refetch()}>Retry</button>
                 </p>
-            )}>
-                <Loading fallback={<p>Loading contacts…</p>}>
-                    <ul id="contacts">
-                        <For each={contacts}>{contact => {
-                            // The ID never changes, so the endpoint is derived once rather than tracked
-                            const element = untrack(() => endpoint.get(contact));
-                            return <ContactItem endpoint={element} contact={contact} onDeleted={reload} />;
-                        }}</For>
-                    </ul>
-                </Loading>
-            </Errored>
+            )}
+            {contacts.data && (
+                <ul id="contacts">
+                    {contacts.data.map(contact => (
+                        <ContactItem key={contact.id} endpoint={endpoint.get(contact)} contact={contact} />
+                    ))}
+                </ul>
+            )}
         </>
     );
 }

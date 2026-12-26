@@ -1,38 +1,30 @@
-import { createSignal, Errored, Loading } from "solid-js";
 import type { ContactElementEndpoint } from "@address-book/client";
-import { useAbortSignal } from "./useAbortSignal.ts";
-import { useStatus } from "./Status.tsx";
+import { useNoteEditor } from "./useNoteEditor.ts";
 
 /**
- * Edits the note on a contact.
+ * Edits the note on a contact. Saves when the user leaves the field or presses Enter.
  */
-export function ContactNote(props: { endpoint: ContactElementEndpoint["note"]; name: string }) {
-    // Read and save through the same endpoint object, so TypedRest can send the ETag it got from the read:
-    // If-None-Match when reading again, If-Match when saving to detect lost updates.
-    const endpoint = props.endpoint;
-    const signal = useAbortSignal();
-    const { run } = useStatus();
+export function ContactNote({ endpoint, name }: { endpoint: ContactElementEndpoint["note"]; name: string }) {
+    const { note, isLoaded, draft, setDraft, saveIfChanged } = useNoteEditor(endpoint, name);
 
-    const [content, setContent] = createSignal(async () => (await endpoint.read(signal)).content);
-
-    function save(value: string) {
-        setContent(value);
-        run(() => endpoint.set({ content: value }), `Saved note for ${props.name}.`);
+    // Once loaded, keep showing the input even if a later read fails, so the user's text is not lost
+    if (!isLoaded && note.isError) {
+        return (
+            <span className="error" role="alert">
+                Could not load note: {note.error.message} <button type="button" onClick={() => note.refetch()}>Retry</button>
+            </span>
+        );
     }
 
+    if (!isLoaded) return <input placeholder="Loading note…" aria-label={`Note for ${name}`} disabled />;
+
     return (
-        <Errored fallback={(error, reset) => (
-            <span class="error" role="alert">
-                Could not load note: {String(error())} <button type="button" onClick={reset}>Retry</button>
-            </span>
-        )}>
-            <Loading fallback={<input placeholder="Loading note…" aria-label={`Note for ${props.name}`} disabled />}>
-                <input
-                    placeholder="Add a note"
-                    aria-label={`Note for ${props.name}`}
-                    value={content()}
-                    onChange={event => save(event.currentTarget.value)} />
-            </Loading>
-        </Errored>
+        <input
+            placeholder="Add a note"
+            aria-label={`Note for ${name}`}
+            value={draft}
+            onChange={event => setDraft(event.target.value)}
+            onBlur={saveIfChanged}
+            onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />
     );
 }

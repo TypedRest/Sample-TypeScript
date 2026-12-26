@@ -2,8 +2,8 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["es2024", "dom", "dom.iterable"],
-    "jsx": "preserve",
-    "jsxImportSource": "@solidjs/web"
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
   },
   "include": ["src", "vite.config.ts"]
 }

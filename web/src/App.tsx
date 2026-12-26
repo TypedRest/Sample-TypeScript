@@ -1,27 +1,30 @@
+import { useState } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { AddressBookClient } from "@address-book/client";
+import { ClientProvider } from "./client.ts";
 import { ContactList } from "./ContactList.tsx";
-import { StatusProvider } from "./Status.tsx";
+import { createQueryClient, type Status } from "./queryClient.ts";
 
 /**
  * The Address Book page.
- *
- * The component tree mirrors the endpoint tree:
- * each component gets the endpoint it works with as a prop and keeps that endpoint for its whole lifetime.
- * Solid runs component functions only once, so a plain `const endpoint = props.endpoint` is enough to do that.
  */
-export function App(props: { client: AddressBookClient }) {
-    const contacts = props.client.contacts;
+export function App({ client }: { client: AddressBookClient }) {
+    const [status, setStatus] = useState<Status>({ message: "", isError: false });
+    const [queryClient] = useState(() => createQueryClient(setStatus));
 
     return (
-        <main>
-            <header>
-                <h1>Address Book</h1>
-                <p>A TypedRest client running in the browser. <a href="/scalar">API reference</a></p>
-            </header>
+        <QueryClientProvider client={queryClient}>
+            <ClientProvider client={client}>
+                <main>
+                    <header>
+                        <h1>Address Book</h1>
+                        <p>A TypedRest client running in the browser. <a href="/scalar">API reference</a></p>
+                    </header>
 
-            <StatusProvider>
-                <ContactList endpoint={contacts} />
-            </StatusProvider>
-        </main>
+                    <ContactList />
+                    <output id="status" className={status.isError ? "error" : undefined}>{status.message}</output>
+                </main>
+            </ClientProvider>
+        </QueryClientProvider>
     );
 }

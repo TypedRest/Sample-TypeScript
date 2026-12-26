@@ -1,11 +1,11 @@
 import { defineConfig } from "vite";
-import solid from "@solidjs/vite-plugin";
+import react from "@vitejs/plugin-react";
 
 // Forward API requests to the service started with "npm start"
 const service = "http://localhost:3000";
 
 export default defineConfig({
-    plugins: [solid()],
+    plugins: [react()],
     server: {
         proxy: {
             "/contacts": service,

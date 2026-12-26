@@ -1,8 +1,13 @@
-import { render } from "@solidjs/web";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 import { AddressBookClient } from "@address-book/client";
 import { App } from "./App.tsx";
 
 // The page is served from the same origin as the API
 const client = new AddressBookClient(new URL("/", location.href));
 
-render(() => <App client={client} />, document.body);
+createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+        <App client={client} />
+    </StrictMode>
+);

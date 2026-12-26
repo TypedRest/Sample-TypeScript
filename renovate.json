@@ -17,7 +17,7 @@
     },
     {
       "groupName": "TypedRest",
-      "matchPackagePatterns": ["^typedrest"],
+      "matchPackagePatterns": ["^typedrest", "^@typedrest/"],
       "automerge": true,
       "automergeType": "branch"
     }
