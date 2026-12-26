@@ -73,6 +73,9 @@ paths:
       responses:
         "204":
           description: Success
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -121,6 +124,9 @@ paths:
       responses:
         "204":
           description: Success
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -139,6 +145,11 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 components:
+  headers:
+    ETag:
+      description: Identifies the new state of the resource. Identical to the ETag a GET of this state returns. Send it as If-Match when saving again.
+      schema:
+        type: string
   parameters:
     ContactId:
       name: id
@@ -150,7 +161,7 @@ components:
     IfMatch:
       name: If-Match
       in: header
-      description: The ETag from a previous GET of this resource. If the resource has changed since then, the request is rejected with 412 to prevent a lost update. Omit to update unconditionally.
+      description: The ETag from a previous GET or PUT of this resource. If the resource has changed since then, the request is rejected with 412 to prevent a lost update. Omit to update unconditionally.
       required: false
       schema:
         type: string

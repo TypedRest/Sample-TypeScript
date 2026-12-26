@@ -1,4 +1,4 @@
-import { Router, type Request } from "express";
+import { Router, type Application, type Request, type Response } from "express";
 import type { Contact, Note } from "@address-book/dto";
 import type { ContactsService } from "./ContactsService.ts";
 import { BadRequestError, PreconditionFailedError } from "./errors.ts";
@@ -23,7 +23,7 @@ export function contactsRouter(service: ContactsService): Router {
             if (contact.id !== req.params.id) throw new BadRequestError(`ID in URI (${req.params.id}) must match the ID in the body (${contact.id}).`);
             checkIfMatch(req, () => service.read(req.params.id));
             service.update(contact);
-            res.status(204).end();
+            sendSaved(res, contact);
         })
         .delete("/:id", (req, res) => {
             checkIfMatch(req, () => service.read(req.params.id));
@@ -37,12 +37,35 @@ export function contactsRouter(service: ContactsService): Router {
             const note = parseNote(req.body);
             checkIfMatch(req, () => service.readNote(req.params.id));
             service.setNote(req.params.id, note);
-            res.status(204).end();
+            sendSaved(res, note);
         })
         .post("/:id/poke", (req, res) => {
             service.poke(req.params.id);
             res.status(204).end();
         });
+}
+
+/**
+ * Returns the ETag Express would send for a resource in a GET response.
+ * @param app The Express application.
+ * @param state The state of the resource, as passed to `res.json()`.
+ */
+function eTagOf(app: Application, state: unknown): string | undefined {
+    // Serialize and hash the same way as res.json() does for GET responses
+    const etagFn = app.get("etag fn") as ((body: string, encoding: BufferEncoding) => string) | undefined;
+    return etagFn?.(JSON.stringify(state, app.get("json replacer"), app.get("json spaces")), "utf8");
+}
+
+/**
+ * Responds to a successful PUT request with the ETag of the new state, so the client can save again without reading the resource first.
+ * @param res The response to send.
+ * @param state The state that was saved. Must be what a GET request returns for it.
+ * Not read back from the service, since that could already be a newer state saved by someone else.
+ */
+function sendSaved(res: Response, state: unknown): void {
+    const eTag = eTagOf(res.app, state);
+    if (eTag) res.set("ETag", eTag);
+    res.status(204).end();
 }
 
 /**
@@ -59,11 +82,7 @@ function checkIfMatch(req: Request, readCurrent: () => unknown): void {
     const current = readCurrent(); // Throws NotFoundError if the resource does not exist
     if (ifMatch.trim() === "*") return;
 
-    // Serialize and hash the same way as res.json() does for GET responses
-    const { app } = req;
-    const etagFn = app.get("etag fn") as ((body: string, encoding: BufferEncoding) => string) | undefined;
-    const currentETag = etagFn?.(JSON.stringify(current, app.get("json replacer"), app.get("json spaces")), "utf8");
-
+    const currentETag = eTagOf(req.app, current);
     const requested: string[] = ifMatch.match(/(?:W\/)?"[^"]*"/g) ?? [];
     if (!currentETag || !requested.includes(currentETag)) {
         throw new PreconditionFailedError("The resource was modified since it was last read. Reload it and try again.");

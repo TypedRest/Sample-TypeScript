@@ -214,6 +214,21 @@ describe("contacts API", () => {
             expect(service.setNote).not.toHaveBeenCalled();
         });
 
+        test("client detects lost update between two saves without reading again", async ({ service, client }) => {
+            service.readNote.mockReturnValue({ content: "old" });
+            service.setNote.mockImplementation((_id, note) => { service.readNote.mockReturnValue(note); });
+            const endpoint = client.contacts.get("1").note;
+
+            await endpoint.read();
+            await endpoint.set({ content: "new" });
+            expect(endpoint.responseCache?.eTag).toBeTruthy();
+            // Someone else changes the note between the two saves
+            service.readNote.mockReturnValue({ content: "changed by someone else" });
+
+            await expect(endpoint.set({ content: "newer" })).rejects.toBeInstanceOf(ConcurrencyError);
+            expect(service.setNote).toHaveBeenCalledTimes(1);
+        });
+
         test("client saves note read through same endpoint", async ({ service, client }) => {
             service.readNote.mockReturnValue({ content: "old" });
             const endpoint = client.contacts.get("1").note;
